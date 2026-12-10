@@ -1,3 +1,22 @@
 See in BitBucket: https://bitbucket.org/snakeyaml/snakeyaml-engine/branches/compare/master..8a670d3f78ebfd3c60fe6ea16f5ea94f0b2c611b
 
+a3c49d9 Update changes
+f449457 Update changes
+23ceac7 Test: whitespace after a plain scalar from a slow reader is not limited
+f7165c3 Document SizeLimiter
+cbd6b90 Limit the size of tags and directives (SizeLimiter.tagLimit)
+780920a Limit the size of anchors and aliases (SizeLimiter.anchorLimit)
+31a83e2 Limit the size of a comment (SizeLimiter.commentLimit)
+2fbcaa4 StreamReader: generalise the scalar size region to any limited token
+2d0746b Replace scalarCodePointLimit with the SizeLimiter setting
+6a5ed46 Do not count the whitespace after a plain scalar towards the scalar limit
+386f8cb StreamReader: cap codePointsWindow growth by codePointLimit
+73e964e Limit the size of a single scalar (scalarCodePointLimit, default 64K)
+0e12b25 Fix: remove unused code
+3d23fe0 Clarify the fix for the code point limit
+1031cb9 StreamReader: grow window geometrically to avoid quadratic copying
+16eedaf Enforce codePointLimit while reading, not only between tokens
+b6fb82a Issue 101: export api.lowlevel, constructor.core and constructor.json from module-info
+90f9a21 Fix: fail when the  merge is recursive (a mapping merges itself)
+68d1bdd JsonSchema is default
 08833ea [maven-release-plugin] prepare for next development iteration

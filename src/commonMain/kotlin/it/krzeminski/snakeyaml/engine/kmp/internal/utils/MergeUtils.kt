@@ -1,5 +1,6 @@
 package it.krzeminski.snakeyaml.engine.kmp.internal.utils
 
+import it.krzeminski.snakeyaml.engine.kmp.exceptions.ComposerException
 import it.krzeminski.snakeyaml.engine.kmp.nodes.MappingNode
 import it.krzeminski.snakeyaml.engine.kmp.nodes.Node
 import it.krzeminski.snakeyaml.engine.kmp.nodes.NodeTuple
@@ -35,11 +36,11 @@ internal class MergeUtils(
      */
     fun flatten(node: MappingNode): List<NodeTuple> {
         var toProcess = node.value
-        var result = toProcess
-        var process = true
+        // MappingNode uses identity equality. Repeated references in one pass are valid.
+        val expanded = hashSetOf(node)
 
-        while (process) {
-            process = false
+        while (true) {
+            val expandedNow = mutableSetOf<MappingNode>()
             val updated = ArrayList<NodeTuple>(toProcess.size)
             val keys = HashSet<String>(toProcess.size)
             val merges = ArrayList<NodeTuple>(2)
@@ -57,29 +58,23 @@ internal class MergeUtils(
             }
 
             for (tuple in merges) {
-                val valueNode = tuple.valueNode
-                if (valueNode is SequenceNode) {
-                    for (ref in valueNode.value) {
-                        val mergable = asMappingNode(ref)
-                        process = process || mergable.hasMergeTag
-                        val filtered = filter(mergable.value, keys)
-                        updated += filtered.first
-                        keys += filtered.second
+                val value = tuple.valueNode
+                val references = if (value is SequenceNode) value.value else listOf(value)
+                for (ref in references) {
+                    val mapping = asMappingNode(ref)
+                    if (mapping in expanded) {
+                        throw ComposerException("recursive merge is not supported", tuple.keyNode.startMark)
                     }
-                } else {
-                    val mergable = asMappingNode(valueNode)
-                    process = process || mergable.hasMergeTag
-                    val filtered = filter(mergable.value, keys)
-                    updated += filtered.first
-                    keys += filtered.second
+                    if (mapping.hasMergeTag) expandedNow += mapping
+                    val (entries, newKeys) = filter(mapping.value, keys)
+                    updated += entries
+                    keys += newKeys
                 }
             }
-            result = updated
-            if (process) {
-                toProcess = updated
-            }
+            if (expandedNow.isEmpty()) return updated
+            expanded += expandedNow
+            toProcess = updated
         }
-        return result
     }
 
     private fun filter(mergables: List<NodeTuple>, filter: Set<String>): Pair<List<NodeTuple>, Set<String>> {

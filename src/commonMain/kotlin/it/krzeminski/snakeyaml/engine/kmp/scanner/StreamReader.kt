@@ -27,6 +27,11 @@ import it.krzeminski.snakeyaml.engine.kmp.internal.utils.readUtf8WithLimit
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
+internal enum class LimitedToken { SCALAR, COMMENT, TAG, ANCHOR, ALIAS }
+
+// Allow the scanner to recognize a terminator or look ahead into the next document.
+internal const val LOOKAHEAD_SLACK = 1024
+
 /**
  * Reads the provided [stream] of code points, and implements look-ahead operations.
  *
@@ -53,6 +58,14 @@ class StreamReader(
      * Size in bytes what will be used to request a new portion of data from [stream]
      */
     private val bufferReadSize: Long = loadSettings.bufferSize.toLong()
+
+    private val codePointLimit = loadSettings.codePointLimit
+    private val sizeLimiter = loadSettings.sizeLimiter
+    private var tokenKind: LimitedToken? = null
+    private var tokenStart = 0
+    private var tokenLimit = Int.MAX_VALUE
+
+    internal val windowCapacity: Int get() = codePointsWindow.size
 
     /** Read data (as a moving window for input stream) */
     private var codePointsWindow: IntArray = IntArray(0)
@@ -109,7 +122,7 @@ class StreamReader(
             index = index,
             line = line,
             column = column,
-            codepoints = codePointsWindow.asList(),
+            codepoints = codePointsWindow.asList().subList(0, dataLength),
             pointer = pointer,
         )
     }
@@ -190,11 +203,42 @@ class StreamReader(
         return prefix
     }
 
+    /** A nested comment in a block scalar header belongs to the enclosing scalar. */
+    internal inline fun <T> limited(kind: LimitedToken, start: Int = index, scan: () -> T): T {
+        if (tokenKind != null) return scan()
+        tokenKind = kind
+        tokenStart = start
+        tokenLimit = when (kind) {
+            LimitedToken.SCALAR -> sizeLimiter.scalarLimit
+            LimitedToken.COMMENT -> sizeLimiter.commentLimit
+            LimitedToken.TAG -> sizeLimiter.tagLimit
+            LimitedToken.ANCHOR, LimitedToken.ALIAS -> sizeLimiter.anchorLimit
+        }
+        try {
+            val result = scan()
+            if (index - start > tokenLimit) throw tokenLimitExceeded()
+            return result
+        } finally {
+            tokenKind = null
+            tokenLimit = Int.MAX_VALUE
+        }
+    }
+
+    private fun tokenLimitExceeded() = YamlEngineException(
+        "The incoming YAML ${tokenKind!!.name.lowercase()} exceeds the limit: $tokenLimit code points."
+    )
+
     private fun ensureEnoughData(size: Int = 0): Boolean {
-        if (!eof && pointer + size >= dataLength) {
+        while (!eof && size >= dataLength - pointer) {
+            if (documentIndex.toLong() + size > codePointLimit.toLong() + LOOKAHEAD_SLACK) {
+                throw YamlEngineException("The incoming YAML document exceeds the limit: $codePointLimit code points.")
+            }
+            if (tokenKind != null && index.toLong() - tokenStart + size > tokenLimit.toLong() + LOOKAHEAD_SLACK) {
+                throw tokenLimitExceeded()
+            }
             update()
         }
-        return pointer + size < dataLength
+        return size < dataLength - pointer
     }
 
     private fun update() {
@@ -220,9 +264,24 @@ class StreamReader(
      * @return the index in codePointsWindow where new code points should start to be written
      */
     private fun prepareWindowFor(read: Int): Int {
-        val cpIndex = dataLength - pointer
-        codePointsWindow = codePointsWindow.copyOfRangeSafe(pointer, dataLength + read)
-        return cpIndex
+        val remaining = dataLength - pointer
+        val needed = remaining.toLong() + read
+        if (pointer == 0 && needed <= windowCapacity) return remaining
+
+        // Grow geometrically for long look-ahead. Marks retain the previous window,
+        // so only append in place and always compact into a fresh array.
+        val maximum = minOf(
+            Int.MAX_VALUE - 8L,
+            minOf(codePointLimit, tokenLimit).toLong() + LOOKAHEAD_SLACK + bufferReadSize,
+        )
+        check(needed <= maximum) { "code points window overflow: $needed" }
+        val capacity = if (pointer == 0) {
+            maxOf(needed, 2L * windowCapacity).coerceAtMost(maximum)
+        } else {
+            needed
+        }
+        codePointsWindow = codePointsWindow.copyInto(IntArray(capacity.toInt()), 0, pointer, dataLength)
+        return remaining
     }
 
     /**
@@ -302,11 +361,5 @@ class StreamReader(
                     || c in 0xE000..0xFFFD
                     || c in 0x10000..0x10FFFF
         }
-
-        /**
-         * Like [IntArray.copyOfRange], but allows for [toIndex] to be out-of-bounds.
-         */
-        private fun IntArray.copyOfRangeSafe(fromIndex: Int, toIndex: Int): IntArray =
-            IntArray(toIndex - fromIndex) { getOrElse(fromIndex + it) { 0 } }
     }
 }

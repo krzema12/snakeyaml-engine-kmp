@@ -72,8 +72,10 @@ public final class it/krzeminski/snakeyaml/engine/kmp/api/Load {
 
 public final class it/krzeminski/snakeyaml/engine/kmp/api/LoadSettings {
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;Ljava/util/Map;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$CollectionProvider;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$CollectionProvider;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$CollectionProvider;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$SpecVersionMutator;IZZIZLjava/util/Map;Lit/krzeminski/snakeyaml/engine/kmp/env/EnvConfig;ZILit/krzeminski/snakeyaml/engine/kmp/schema/Schema;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Map;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$CollectionProvider;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$CollectionProvider;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$CollectionProvider;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$SpecVersionMutator;IZZIZLjava/util/Map;Lit/krzeminski/snakeyaml/engine/kmp/env/EnvConfig;ZILit/krzeminski/snakeyaml/engine/kmp/schema/Schema;Z)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Map;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$CollectionProvider;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$CollectionProvider;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$CollectionProvider;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$SpecVersionMutator;IZZIZLjava/util/Map;Lit/krzeminski/snakeyaml/engine/kmp/env/EnvConfig;ZILit/krzeminski/snakeyaml/engine/kmp/schema/Schema;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/util/Map;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$CollectionProvider;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$CollectionProvider;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$CollectionProvider;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$SpecVersionMutator;IZZIZLjava/util/Map;Lit/krzeminski/snakeyaml/engine/kmp/env/EnvConfig;ZILit/krzeminski/snakeyaml/engine/kmp/schema/Schema;ZLit/krzeminski/snakeyaml/engine/kmp/api/SizeLimiter;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Map;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$CollectionProvider;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$CollectionProvider;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$CollectionProvider;Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$SpecVersionMutator;IZZIZLjava/util/Map;Lit/krzeminski/snakeyaml/engine/kmp/env/EnvConfig;ZILit/krzeminski/snakeyaml/engine/kmp/schema/Schema;ZLit/krzeminski/snakeyaml/engine/kmp/api/SizeLimiter;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAllowDuplicateKeys ()Z
 	public final fun getAllowNonScalarKeys ()Z
 	public final fun getAllowRecursiveKeys ()Z
@@ -88,6 +90,7 @@ public final class it/krzeminski/snakeyaml/engine/kmp/api/LoadSettings {
 	public final fun getMaxAliasesForCollections ()I
 	public final fun getParseComments ()Z
 	public final fun getSchema ()Lit/krzeminski/snakeyaml/engine/kmp/schema/Schema;
+	public final fun getSizeLimiter ()Lit/krzeminski/snakeyaml/engine/kmp/api/SizeLimiter;
 	public final fun getTagConstructors ()Ljava/util/Map;
 	public final fun getUseMarks ()Z
 	public final fun getVersionFunction ()Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$SpecVersionMutator;
@@ -169,6 +172,7 @@ public abstract interface class it/krzeminski/snakeyaml/engine/kmp/api/MutableLo
 	public abstract fun getMaxAliasesForCollections ()I
 	public abstract fun getParseComments ()Z
 	public abstract fun getSchema ()Lit/krzeminski/snakeyaml/engine/kmp/schema/Schema;
+	public abstract fun getSizeLimiter ()Lit/krzeminski/snakeyaml/engine/kmp/api/SizeLimiter;
 	public abstract fun getTagConstructors ()Ljava/util/Map;
 	public abstract fun getUseMarks ()Z
 	public abstract fun getVersionFunction ()Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$SpecVersionMutator;
@@ -186,9 +190,21 @@ public abstract interface class it/krzeminski/snakeyaml/engine/kmp/api/MutableLo
 	public abstract fun setMaxAliasesForCollections (I)V
 	public abstract fun setParseComments (Z)V
 	public abstract fun setSchema (Lit/krzeminski/snakeyaml/engine/kmp/schema/Schema;)V
+	public abstract fun setSizeLimiter (Lit/krzeminski/snakeyaml/engine/kmp/api/SizeLimiter;)V
 	public abstract fun setTagConstructors (Ljava/util/Map;)V
 	public abstract fun setUseMarks (Z)V
 	public abstract fun setVersionFunction (Lit/krzeminski/snakeyaml/engine/kmp/api/LoadSettings$SpecVersionMutator;)V
+}
+
+public abstract interface class it/krzeminski/snakeyaml/engine/kmp/api/MutableSizeLimiter {
+	public abstract fun getAnchorLimit ()I
+	public abstract fun getCommentLimit ()I
+	public abstract fun getScalarLimit ()I
+	public abstract fun getTagLimit ()I
+	public abstract fun setAnchorLimit (I)V
+	public abstract fun setCommentLimit (I)V
+	public abstract fun setScalarLimit (I)V
+	public abstract fun setTagLimit (I)V
 }
 
 public abstract interface class it/krzeminski/snakeyaml/engine/kmp/api/RepresentToNode {
@@ -196,6 +212,26 @@ public abstract interface class it/krzeminski/snakeyaml/engine/kmp/api/Represent
 }
 
 public abstract interface class it/krzeminski/snakeyaml/engine/kmp/api/SettingKey {
+}
+
+public final class it/krzeminski/snakeyaml/engine/kmp/api/SizeLimiter {
+	public static final field Companion Lit/krzeminski/snakeyaml/engine/kmp/api/SizeLimiter$Companion;
+	public fun <init> ()V
+	public fun <init> (IIII)V
+	public synthetic fun <init> (IIIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAnchorLimit ()I
+	public final fun getCommentLimit ()I
+	public final fun getScalarLimit ()I
+	public final fun getTagLimit ()I
+}
+
+public final class it/krzeminski/snakeyaml/engine/kmp/api/SizeLimiter$Companion {
+	public final fun getDEFAULT ()Lit/krzeminski/snakeyaml/engine/kmp/api/SizeLimiter;
+	public final fun getUNLIMITED ()Lit/krzeminski/snakeyaml/engine/kmp/api/SizeLimiter;
+}
+
+public final class it/krzeminski/snakeyaml/engine/kmp/api/SizeLimiterCopyDslKt {
+	public static final fun copy (Lit/krzeminski/snakeyaml/engine/kmp/api/SizeLimiter;Lkotlin/jvm/functions/Function1;)Lit/krzeminski/snakeyaml/engine/kmp/api/SizeLimiter;
 }
 
 public abstract interface class it/krzeminski/snakeyaml/engine/kmp/api/StreamDataWriter {

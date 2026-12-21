@@ -76,6 +76,36 @@ class LoadSettingsTest : FunSpec({
         settings.schema::class shouldBe CoreSchema::class
     }
 
+    test("copy individual size limits without changing the defaults") {
+        val settings = LoadSettings()
+        val changed = settings.copy {
+            sizeLimiter = sizeLimiter.copy { tagLimit = 10 }
+        }
+        settings.sizeLimiter.tagLimit shouldBe 512
+        changed.sizeLimiter.tagLimit shouldBe 10
+        changed.sizeLimiter.scalarLimit shouldBe 65536
+        changed.sizeLimiter.commentLimit shouldBe 65536
+        changed.sizeLimiter.anchorLimit shouldBe 512
+    }
+
+    test("unlimited settings allow the maximum size for every token") {
+        with(SizeLimiter.UNLIMITED) {
+            scalarLimit shouldBe Int.MAX_VALUE
+            commentLimit shouldBe Int.MAX_VALUE
+            tagLimit shouldBe Int.MAX_VALUE
+            anchorLimit shouldBe Int.MAX_VALUE
+        }
+    }
+
+    test("token limits must be positive") {
+        shouldThrow<IllegalArgumentException> { SizeLimiter(scalarLimit = -1) }
+        shouldThrow<IllegalArgumentException> { SizeLimiter(commentLimit = 0) }
+        shouldThrow<IllegalArgumentException> { SizeLimiter(tagLimit = 0) }
+        shouldThrowWithMessage<IllegalArgumentException>("anchorLimit must be positive: 0") {
+            SizeLimiter.DEFAULT.copy { anchorLimit = 0 }
+        }
+    }
+
     test("copy DSL smoke test") {
         val settings1 = LoadSettings()
         val settings2 = settings1.copy {

@@ -25,6 +25,7 @@ import it.krzeminski.snakeyaml.engine.kmp.schema.Schema
  * Immutable configuration for loading.
  */
 @CopyDsl
+@OptIn(ExperimentalVersionOverloading::class)
 class LoadSettings(
     /**
      * Label for the input data. Can be used to improve the error message.
@@ -139,13 +140,15 @@ class LoadSettings(
     val codePointLimit: Int = 3 * 1024 * 1024, // 3 MB
 
     /**
-     * Provide either recommended or custom
+     * Provide either a recommended or custom
      * [schema](https://yaml.org/spec/1.2.2/#chapter-10-recommended-schemas) instead of
-     * default * [it.krzeminski.snakeyaml.engine.kmp.schema.DEFAULT_SCHEMA] These 3 are available
+     * the default [it.krzeminski.snakeyaml.engine.kmp.schema.DEFAULT_SCHEMA].
+     * Three built-in schemas are available:
      * [it.krzeminski.snakeyaml.engine.kmp.schema.FailsafeSchema],
      * [it.krzeminski.snakeyaml.engine.kmp.schema.JsonSchema],
      * [it.krzeminski.snakeyaml.engine.kmp.schema.CoreSchema].
-     *
+     * Merge keys (`<<`) are only supported by
+     * [it.krzeminski.snakeyaml.engine.kmp.schema.CoreSchema].
      */
     val schema: Schema = DEFAULT_SCHEMA,
 
@@ -157,6 +160,10 @@ class LoadSettings(
      * `true` when any collection may be a key in a mapping. `false` by default.
      */
     val allowNonScalarKeys: Boolean = false,
+
+    /** Per-token limits enforced while reading, independently of [codePointLimit]. */
+    @IntroducedAt("5.0.1")
+    val sizeLimiter: SizeLimiter = SizeLimiter.DEFAULT,
 ) {
     fun interface CollectionProvider<T> {
         operator fun invoke(initialCapacity: Int): T

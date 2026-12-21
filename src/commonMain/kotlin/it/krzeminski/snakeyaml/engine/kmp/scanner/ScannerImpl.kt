@@ -831,7 +831,7 @@ class ScannerImpl(
         allowSimpleKey = false
 
         // Scan and add ALIAS.
-        val tok = scanAnchor(false)
+        val tok = reader.limited(LimitedToken.ALIAS) { scanAnchor(false) }
         addToken(tok)
     }
 
@@ -850,7 +850,7 @@ class ScannerImpl(
         allowSimpleKey = false
 
         // Scan and add ANCHOR.
-        val tok = scanAnchor(true)
+        val tok = reader.limited(LimitedToken.ANCHOR) { scanAnchor(true) }
         addToken(tok)
     }
 
@@ -863,7 +863,7 @@ class ScannerImpl(
         allowSimpleKey = false
 
         // Scan and add TAG.
-        val token = scanTag()
+        val token = reader.limited(LimitedToken.TAG) { scanTag() }
         addToken(token)
     }
 
@@ -890,7 +890,7 @@ class ScannerImpl(
         removePossibleSimpleKey()
 
         // Scan and add SCALAR.
-        val tok = scanBlockScalar(style)
+        val tok = reader.limited(LimitedToken.SCALAR) { scanBlockScalar(style) }
         addAllTokens(tok)
     }
 
@@ -909,7 +909,7 @@ class ScannerImpl(
         allowSimpleKey = false
 
         // Scan and add SCALAR.
-        val tok = scanFlowScalar(style!!)
+        val tok = reader.limited(LimitedToken.SCALAR) { scanFlowScalar(style!!) }
         addToken(tok)
     }
 
@@ -1130,7 +1130,7 @@ class ScannerImpl(
         }
     }
 
-    private fun scanComment(type: CommentType): CommentToken {
+    private fun scanComment(type: CommentType): CommentToken = reader.limited(LimitedToken.COMMENT) {
         // See the specification for details.
         val startMark = reader.getMark()
         reader.forward()
@@ -1149,7 +1149,7 @@ class ScannerImpl(
         }
         val value = reader.prefixForward(length)
         val endMark = reader.getMark()
-        return CommentToken(type, value, startMark, endMark)
+        CommentToken(type, value, startMark, endMark)
     }
 
     private fun scanDirective(): List<Token> {
@@ -1157,7 +1157,7 @@ class ScannerImpl(
         val startMark = reader.getMark()
         val endMark: Mark?
         reader.forward()
-        val name = scanDirectiveName(startMark)
+        val name = reader.limited(LimitedToken.TAG) { scanDirectiveName(startMark) }
         val value: DirectiveToken.TokenValue?
         if (DirectiveToken.YAML_DIRECTIVE == name) {
             value = scanYamlDirectiveValue(startMark)
@@ -1167,12 +1167,11 @@ class ScannerImpl(
             endMark = reader.getMark()
         } else {
             endMark = reader.getMark()
-            var ff = 0
-            while (CharConstants.NULL_OR_LINEBR.hasNo(reader.peek(ff))) {
-                ff++
-            }
-            if (ff > 0) {
-                reader.forward(ff)
+            // Reserved directive parameters are ignored like a comment.
+            reader.limited(LimitedToken.COMMENT) {
+                while (CharConstants.NULL_OR_LINEBR.hasNo(reader.peek())) {
+                    reader.forward()
+                }
             }
             value = null
         }
@@ -1289,11 +1288,11 @@ class ScannerImpl(
         while (reader.peek() == ' '.code || reader.peek() == '\t'.code) {
             reader.forward()
         }
-        val handle = scanTagDirectiveHandle(startMark)
+        val handle = reader.limited(LimitedToken.TAG) { scanTagDirectiveHandle(startMark) }
         while (reader.peek() == ' '.code || reader.peek() == '\t'.code) {
             reader.forward()
         }
-        val prefix = scanTagDirectivePrefix(startMark)
+        val prefix = reader.limited(LimitedToken.TAG) { scanTagDirectivePrefix(startMark) }
         return DirectiveToken.TagDirective(handle, prefix)
     }
 
@@ -1974,44 +1973,19 @@ class ScannerImpl(
         val chunks = StringBuilder()
         val startMark: Mark? = reader.getMark()
         var endMark = startMark
+        val startIndex = reader.index
         val plainIndent = indent + 1
         var spaces = ""
         while (true) {
-            var c: Int
-            var length = 0
-            // A comment indicates the end of the scalar.
-            if (reader.peek() == '#'.code) {
-                break
-            }
-            while (true) {
-                c = reader.peek(length)
-                if (c == 0x7F) {
-                    throw ScannerException(
-                        context = "while scanning a plain scalar",
-                        contextMark = startMark,
-                        problem = "DEL character (0x7F) is not allowed in plain scalars",
-                        problemMark = reader.getMark(),
-                    )
-                }
-                if (
-                    CharConstants.NULL_BL_T_LINEBR.has(c)
-                    || c == ':'.code
-                    && CharConstants.NULL_BL_T_LINEBR.has(
-                        reader.peek(length + 1),
-                        if (isFlowContext()) ",[]{}" else "",
-                    )
-                    || isFlowContext() && c.toChar() in ",[]{}"
-                ) {
-                    break
-                }
-                length++
-            }
-            if (length == 0) {
-                break
+            // Count intervening whitespace only if another word follows it.
+            val word = reader.limited(LimitedToken.SCALAR, startIndex) {
+                val length = plainWordLength(startMark)
+                if (length == 0) break
+                reader.prefixForward(length)
             }
             allowSimpleKey = false
             chunks.append(spaces)
-            chunks.append(reader.prefixForward(length))
+            chunks.append(word)
             endMark = reader.getMark()
             spaces = scanPlainSpaces()
             if (
@@ -2023,6 +1997,38 @@ class ScannerImpl(
             }
         }
         return ScalarToken(chunks.toString(), true, startMark, endMark)
+    }
+
+    private fun plainWordLength(startMark: Mark?): Int {
+        var length = 0
+        // A comment indicates the end of the scalar.
+        if (reader.peek() == '#'.code) {
+            return 0
+        }
+        while (true) {
+            val c = reader.peek(length)
+            if (c == 0x7F) {
+                throw ScannerException(
+                    context = "while scanning a plain scalar",
+                    contextMark = startMark,
+                    problem = "DEL character (0x7F) is not allowed in plain scalars",
+                    problemMark = reader.getMark(),
+                )
+            }
+            if (
+                CharConstants.NULL_BL_T_LINEBR.has(c)
+                || c == ':'.code
+                && CharConstants.NULL_BL_T_LINEBR.has(
+                    reader.peek(length + 1),
+                    if (isFlowContext()) ",[]{}" else "",
+                )
+                || isFlowContext() && c.toChar() in ",[]{}"
+            ) {
+                break
+            }
+            length++
+        }
+        return length
     }
 
     /**
